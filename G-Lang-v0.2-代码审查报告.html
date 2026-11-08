@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>G-Lang v0.2 代码审查报告</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --card:#ffffff; --ink:#1a1f2b; --ink-2:#4a5568; --ink-3:#7b8698;
+    --line:#e3e7ee; --brand:#2b5cff; --brand-soft:#eef2ff;
+    --p0:#c9331f; --p0-bg:#fdeeeb; --p1:#b26b00; --p1-bg:#fff6e5;
+    --p2:#1f6fb2; --p2-bg:#eaf4fc; --p3:#4a5568; --p3-bg:#f0f2f5;
+    --good:#137a4b; --good-bg:#e9f7f0;
+    --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    font-size:15px; line-height:1.75;
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:48px 28px 96px}
+  header{border-bottom:2px solid var(--ink);padding-bottom:24px;margin-bottom:8px}
+  .kicker{font-size:12.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--brand);font-weight:700;margin-bottom:10px}
+  h1{font-size:33px;line-height:1.3;margin:0 0 10px;letter-spacing:-.4px}
+  .sub{color:var(--ink-2);font-size:14.5px}
+  .meta{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:18px;font-size:13px;color:var(--ink-3)}
+  .meta b{color:var(--ink-2);font-weight:600}
+
+  h2{font-size:21px;margin:56px 0 6px;padding-top:22px;border-top:1px solid var(--line);letter-spacing:-.2px}
+  h2 .num{color:var(--brand);font-variant-numeric:tabular-nums;margin-right:10px}
+  h3{font-size:16px;margin:30px 0 10px}
+  p{margin:10px 0}
+  a{color:var(--brand)}
+
+  /* 结论卡 */
+  .verdict{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--brand);
+    border-radius:10px;padding:22px 26px;margin-top:26px;box-shadow:0 1px 3px rgba(20,30,60,.04)}
+  .verdict p:first-child{margin-top:0}
+  .verdict p:last-child{margin-bottom:0}
+
+  /* 指标 */
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:24px 0 6px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+  .kpi .v{font-size:26px;font-weight:700;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+  .kpi .l{font-size:12.5px;color:var(--ink-3);margin-top:2px}
+  .kpi.warn .v{color:var(--p1)}
+  .kpi.bad .v{color:var(--p0)}
+  .kpi.ok .v{color:var(--good)}
+
+  /* 表格 */
+  table{width:100%;border-collapse:collapse;margin:16px 0;font-size:13.5px;background:var(--card)}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#eef1f6;font-size:12.5px;color:var(--ink-2);font-weight:600;letter-spacing:.02em}
+  td code,p code,li code{font-family:var(--mono);font-size:12.5px;background:#eef1f6;padding:1px 5px;border-radius:4px;color:#243}
+  .num-cell{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+
+  /* 严重级别 */
+  .sev{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:5px;
+       letter-spacing:.04em;white-space:nowrap;font-family:var(--mono)}
+  .s0{background:var(--p0-bg);color:var(--p0)}
+  .s1{background:var(--p1-bg);color:var(--p1)}
+  .s2{background:var(--p2-bg);color:var(--p2)}
+  .s3{background:var(--p3-bg);color:var(--p3)}
+  .sok{background:var(--good-bg);color:var(--good)}
+
+  /* 问题块 */
+  .issue{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 22px;margin:16px 0}
+  .issue.h0{border-left:4px solid var(--p0)}
+  .issue.h1{border-left:4px solid var(--p1)}
+  .issue.h2{border-left:4px solid var(--p2)}
+  .issue.h3{border-left:4px solid #c3c9d4}
+  .issue .top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+  .issue .title{font-weight:650;font-size:15.5px}
+  .issue .loc{font-family:var(--mono);font-size:12.5px;color:var(--ink-3)}
+  .issue p{margin:8px 0;font-size:14px}
+  .issue ul{margin:8px 0;padding-left:20px;font-size:14px}
+  .issue li{margin:4px 0}
+
+  pre{font-family:var(--mono);font-size:12.5px;line-height:1.65;background:#1a1f2b;color:#e6e9f0;
+      padding:14px 16px;border-radius:8px;overflow-x:auto;margin:12px 0}
+  pre .c{color:#7f8a9e}
+  pre .bad{color:#ff8a76}
+  pre .ok{color:#7fd1a4}
+  pre .warn{color:#ffcf70}
+
+  blockquote{margin:14px 0;padding:10px 16px;border-left:3px solid var(--brand);background:var(--brand-soft);
+             color:var(--ink-2);border-radius:0 6px 6px 0;font-size:14px}
+  blockquote p{margin:4px 0}
+
+  .ok-list{list-style:none;padding-left:0}
+  .ok-list li{padding-left:26px;position:relative;margin:9px 0;font-size:14.2px}
+  .ok-list li:before{content:"✓";position:absolute;left:4px;top:0;color:var(--good);font-weight:700}
+
+  .fixbox{background:#f4f7ff;border:1px solid #d8e2ff;border-radius:8px;padding:12px 16px;margin:12px 0;font-size:13.8px}
+  .fixbox b{color:var(--brand)}
+
+  footer{margin-top:64px;padding-top:20px;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink-3)}
+
+  @media (max-width:820px){
+    .kpis{grid-template-columns:repeat(2,1fr)}
+    .wrap{padding:28px 16px 60px}
+    h1{font-size:26px}
+  }
+  @media print{
+    body{background:#fff}
+    .wrap{max-width:none;padding:0}
+    .issue,.kpi,.verdict{break-inside:avoid}
+    h2{break-after:avoid}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="kicker">Code Review · 完整审查</div>
+  <h1>G-Lang v0.2 代码审查报告</h1>
+  <div class="sub">C++17 中文关键字脚本语言 · 解释器内核 + Win32 工作台 + 构建与测试工程</div>
+  <div class="meta">
+    <span><b>审查范围</b> src/（11 个文件 3386 行）+ tests/ + tools/ + CMakeLists</span>
+    <span><b>方法</b> 全量通读 · 三档警告编译 · ASan/UBSan · 模糊测试 · 语义实测</span>
+    <span><b>基线</b> 现有回归 86/86 通过</span>
+  </div>
+</header>
+
+<div class="verdict">
+  <p><b>总体结论：这是一个工程质量明显高于同类个人项目的代码库。</b>分层清晰（词法 → 语法 → 求值 → 宿主 IO 钩子），内核与界面彻底解耦，报错体系（错误码 + 三行定位 + 可执行修法）是真正的亮点，测试基线扎实——我实测 86 项全部通过，700 组随机输入模糊测试零崩溃。</p>
+  <p><b>但存在 4 个必须修的缺陷：</b>计数循环的整数溢出会造成<b>真正的死循环</b>（做教学语言尤其危险）；超长数字输入会直接以「解释器内部出错」崩溃；解析器没有嵌套深度上限，深层嵌套会栈溢出；工作台的输出上限计数口径不一致，会静默吞掉后半段输出。</p>
+  <p><b>还有一个跨文件的语义不一致需要架构层面统一决策</b>：整数除法/取整/取余/四舍五入对负数的处理方向不统一——<code>-7 // 2</code> 得 <code>-4</code>（<code>floor</code> 向下取整），<code>-7 % 2</code> 却得 <code>-1</code>（C 的截断取余），二者<strong>不满足 <code>商×除数+余数=被除数</code></strong> 这一初学者必学的不变量；<code>四舍五入(-2.5)</code> 得 <code>-2</code> 而 <code>四舍五入(2.5)</code> 得 <code>3</code>，也不对称。</p>
+</div>
+
+<div class="kpis">
+  <div class="kpi bad"><div class="v">4</div><div class="l">阻断级缺陷（P0）</div></div>
+  <div class="kpi warn"><div class="v">7</div><div class="l">高优先级（P1）</div></div>
+  <div class="kpi"><div class="v">9</div><div class="l">中优先级（P2）</div></div>
+  <div class="kpi ok"><div class="v">86/86</div><div class="l">现有回归测试通过</div></div>
+</div>
+
+<h2><span class="num">01</span>审查范围与实测数据</h2>
+
+<p>所有结论均来自实际执行，而非纯静态推断。下表是本次审查跑出来的客观指标。</p>
+
+<table>
+  <thead><tr><th>检查项</th><th>结果</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td>构建（Release, GCC 13.3）</td><td><span class="sev sok">通过</span></td><td>零错误零警告，<code>-Wall -Wextra</code> 下干净</td></tr>
+    <tr><td>严格警告（-Wshadow/-Wconversion/-Wformat=2/-Wundef/-Wswitch-enum）</td><td><span class="sev sok">优秀</span></td><td><code>-Wconversion</code> 仅 3 条 shadow；<code>-Wformat=2</code>、<code>-Wundef</code> 均为 0；441 条全来自 <code>-Wswitch-enum</code>（按设计，见 P3-2）</td></tr>
+    <tr><td>回归测试 <code>tests/run_tests.py</code></td><td><span class="sev sok">86/86</span></td><td>8 示例 + 12 特性 + 3 命令行 + 63 错误用例</td></tr>
+    <tr><td>ASan + UBSan 跑全部示例</td><td><span class="sev sok">0 报错</span></td><td>无越界、无泄漏、无未定义行为</td></tr>
+    <tr><td>随机模糊测试（700 组语法碎片）</td><td><span class="sev sok">0 崩溃</span></td><td>非法输入全部被正常报错拦截，词法器容错很强</td></tr>
+    <tr><td>定向压测（超长数字 / 深嵌套）</td><td><span class="sev s0">2 类崩溃</span></td><td>分别见 P0-2、P0-3</td></tr>
+    <tr><td>源码包 vs Windows 发布包二进制</td><td><span class="sev sok">一致</span></td><td>除 exe 外所有源文件逐字节相同，无夹带</td></tr>
+  </tbody>
+</table>
+
+<h3>问题分布</h3>
+<table>
+  <thead><tr><th>级别</th><th>定义</th><th class="num-cell">数量</th><th>典型代表</th></tr></thead>
+  <tbody>
+    <tr><td><span class="sev s0">P0</span></td><td>可复现的崩溃 / 死循环 / 数据丢失</td><td class="num-cell">4</td><td>循环溢出死循环、stoll 崩溃、栈溢出、输出静默截断</td></tr>
+    <tr><td><span class="sev s1">P1</span></td><td>语义错误、跨模块不一致、资源泄漏</td><td class="num-cell">7</td><td>负数算术语义分裂、术语不符、字典重复键、深度计数泄漏</td></tr>
+    <tr><td><span class="sev s2">P2</span></td><td>代码风格、可维护性、健壮性建议</td><td class="num-cell">9</td><td>宏污染、C 风格转换、缺 .gitattributes</td></tr>
+    <tr><td><span class="sev s3">P3</span></td><td>吹毛求疵</td><td class="num-cell">5</td><td>注释版本号不同步、命名</td></tr>
+  </tbody>
+</table>
+
+<h2><span class="num">02</span>P0 · 阻断级缺陷</h2>
+
+<div class="issue h0">
+  <div class="top"><span class="sev s0">P0-1</span><span class="title">计数循环的循环变量会整数回绕，导致真正的死循环</span><span class="loc">interpreter.cpp:387</span></div>
+  <p>二元运算里对 <code>+</code>/<code>*</code> 都做了溢出保护，但循环变量的自增绕过了这层保护——用裸的 <code>i += step</code>。一旦循环上界是 <code>LLONG_MAX</code>，<code>i</code> 会回绕成负数，条件永远成立。</p>
+<pre><span class="c">// interpreter.cpp:387 — 没有溢出检查</span>
+for (long long i = from; step &gt; 0 ? i &lt;= to : i &gt;= to; i += step) { … }</pre>
+  <p><b>实测复现：</b></p>
+<pre>重复 i 从 9223372036854775805 到 9223372036854775807
+    输出 i
+结束
+
+<span class="bad">输出：…805 / …806 / …807 / -9223372036854775808 / …807 / …806 …（无限循环，只能杀进程）</span></pre>
+  <p>这门语言的定位是「给第一次写代码的人」，而死循环恰恰是初学者最常踩的坑，也是这门语言本该替他挡住的坑。同样的写法在 <code>步长</code> 很大时（如 <code>重复 i 从 1 到 10 步长 9223372036854775807</code>）也会触发。</p>
+  <div class="fixbox"><b>修复建议：</b>循环体自增前用 <code>__builtin_add_overflow</code> 检查，溢出即视为循环结束（或报 <code>E3011</code>）。同时给「步长为负但区间为空」之外的组合补一条用例。</div>
+</div>
+
+<div class="issue h0">
+  <div class="top"><span class="sev s0">P0-2</span><span class="title">输入超长数字时 <code>std::stoll</code> 抛异常，直接以「解释器内部出错」崩溃</span><span class="loc">interpreter.cpp:366-370</span></div>
+  <p>注释里写明「输入会自动判断类型：能解析成数字就是数字」。判断只看字符是否全为数字，<b>没有检查位数</b>，随后无条件调用 <code>stoll</code>。超过 <code>long long</code> 范围时抛 <code>std::out_of_range</code>，被 <code>main.cpp</code> 的兜底 <code>catch(std::exception)</code> 接住，打印出面向开发者的「请把这段程序反馈给开发者」。</p>
+<pre><span class="c">// 用户输入：99999999999999999999（20 位）</span>
+$ glang 程序.gl
+<span class="bad">解释器内部出错：stoll
+提示：这通常是数字过大或输入格式异常，请把这段程序反馈给开发者</span></pre>
+  <p>对一个面向初学者的语言，这等于把「用户输错」报成「程序坏了」。而且这个地方的 try/catch 只包了转换、没检查转换是否成功，<code>alldigit</code> 的语义也不严谨（<code>"1."</code>、<code>"."</code>、<code>"-"</code> 都会走进分支）。</p>
+  <p>顺带：<b>字面量</b>侧同样有此问题（<code>lexer.cpp:138</code> 的 <code>std::stoll</code>），<code>输出 99999999999999999999</code> 也走同一条崩溃路径。</p>
+  <div class="fixbox"><b>修复建议：</b>把解析逻辑抽成 <code>bool try_parse_number(const u32&amp;, Value&amp;)</code>，内部用 <code>std::from_chars</code>（不抛异常、天然检测溢出），失败则退化为文本。词法器同理，overflow 时报 <code>E1003</code>「数字太大」而不是崩溃。</div>
+</div>
+
+<div class="issue h0">
+  <div class="top"><span class="sev s0">P0-3</span><span class="title">解析器无嵌套深度上限，深层嵌套直接栈溢出 </span><span class="loc">parser.cpp 全链路</span></div>
+  <p>递归下降（<code>parse_or → parse_and → parse_cmp → … → parse_primary</code>、<code>parse_stmt → parse_block → parse_stmt</code>）是正确设计，但没有任何深度计数。用户写一段嵌套括号或嵌套 <code>若</code>，进程就 SIGSEGV。</p>
+<pre>括号嵌套 5000 层  → rc=0（正常）
+括号嵌套 10000 层 → <span class="bad">rc=139（段错误）</span>
+若块嵌套 3000 层  → rc=0（正常）
+若块嵌套 10000 层 → <span class="bad">rc=139（段错误）</span>
+
+ASan：stack-overflow  src/parser.cpp:310 in Parser::parse_add()</pre>
+  <p>注意这是在 Linux 8MB 主线程栈下的阈值。<b>Windows 主线程默认只有 1MB</b>，工作台里触发阈值会低一个数量级（约 1000 层量级）。这类输入往往来自「复制粘贴一大段代码」，对目标用户来说并不罕见。</p>
+  <div class="fixbox"><b>修复建议：</b>在 <code>Parser</code> 里加 <code>int depth_</code>，进入 <code>parse_expr</code>/<code>parse_block</code>/<code>parse_unary</code> 时 <code>++depth_</code> 并检查上限（建议 200，与 <code>call_depth_</code> 的 2000 同思路），超限报 <code>E2008</code>「嵌套太深」并给出可读提示。词法器已经有 <code>depth_</code> 计数，可复用同一思路。</div>
+</div>
+
+<div class="issue h0">
+  <div class="top"><span class="sev s0">P0-4</span><span class="title">输出超过上限后被静默截断，用户看不到任何提示；且计数与渲染脱节</span><span class="loc">win32_ide.cpp:81 / 122-135 / 175-200</span></div>
+  <p>作者做了<strong>两层</strong> 4MB 的防爆保护，但两层的计数口径不一致，且截断时完全无声：</p>
+  <ul>
+    <li>工作线程 <code>Streamer::push</code>（:175）按「已发送 + 缓冲区 + 新增」判断，超限置 <code>truncated</code> 并在 <code>finish()</code> 追加一行提示——<b>这一层做得对</b>；</li>
+    <li>主线程 <code>append_output</code>（:124）用另一个计数 <code>g.outTotal</code>（按 UTF-8 <b>字节</b>累加），超限直接 <code>return;</code>——<b>这一层没有任何提示</b>。</li>
+  </ul>
+  <p>问题在于两个计数的单位与时机不同：<code>g.outTotal += utf8.size()</code> 统计的是 UTF-8 字节，而 <code>clear_output()</code> 只在 <code>start_run()/do_check()</code> 时归零。因此存在一条真实的丢数据路径：<strong>当消息队列里还有未处理的 <code>WM_APP_OUTPUT</code> 时，若 <code>WM_APP_DONE</code> 先被处理（<code>g_job</code> 置空、按钮恢复），用户立刻再点运行，<code>clear_output()</code> 却可能在新一轮消息到达前执行</strong>——此时旧 payload 到达，<code>outTotal</code> 已经累加了旧 run 的字节数，新一轮的余量被提前吃掉，后半段输出静默消失。</p>
+  <p>另外 <code>kMaxOutput</code> 上限作用于<b>整个输出框的累计文本</b>，而真正的风险（死循环刷屏）在上限 4MB 处才开始生效——也就是说要先把 4MB 文本塞进 EDIT 控件，界面在这个过程中会明显卡顿。上限设得偏大。</p>
+  <div class="fixbox"><b>修复建议：</b>(1) 给每次运行分配递增 <code>job-&gt;id</code>，<code>WM_APP_OUTPUT</code> 带上 id，主线程丢弃过期 id 的消息（同时解决 P1-7 的生命周期问题）；(2) 主线程这层截断时明确 <code>append_output("\n[输出已达 4MB 上限，后续内容省略]\n")</code> 并置 <code>g.truncated</code> 只提示一次；(3) 上限降到 512KB～1MB 更符合「防死循环」的初衷。</div>
+</div>
+
+<h2><span class="num">03</span>P1 · 高优先级</h2>
+
+<div class="issue h1">
+  <div class="top"><span class="sev s1">P1-1</span><span class="title">负数算术语义在解释器与内置函数之间分裂</span><span class="loc">interpreter.cpp:283,284 vs builtins.cpp:38-40</span></div>
+  <p>同一个「取整」概念，两条实现路径给出相反结果：</p>
+  <table>
+    <thead><tr><th>写法</th><th>当前结果</th><th>实现</th><th>语义</th></tr></thead>
+    <tbody>
+      <tr><td><code>-7 // 2</code></td><td><code>-4</code></td><td><code>floor(x/y)</code></td><td>向下取整</td></tr>
+      <tr><td><code>向下取整(-7 / 2)</code></td><td><code>-4</code></td><td><code>floor()</code></td><td>向下取整</td></tr>
+      <tr><td><code>-7 % 2</code></td><td><code>-1</code></td><td>C 的 <code>%</code></td><td><b>截断取余</b></td></tr>
+      <tr><td><code>四舍五入(-2.5)</code></td><td><code>-2</code></td><td><code>floor(x+0.5)</code></td><td><b>向正无穷舍入</b>（<code>2.5</code> 却是 <code>3</code>）</td></tr>
+      <tr><td><code>四舍五入(2.5)</code></td><td><code>3</code></td><td>同上</td><td>不对称</td></tr>
+    </tbody>
+  </table>
+  <p>核心矛盾：<code>//</code> 用了 <code>floor</code>（向下取整），<code>%</code> 却用了 C 的截断语义，两者<b>不满足「商×除数+余数=被除数」</b>这一初学者必学的不变量：<code>(-7 // 2)*2 + (-7 % 2) = -8 + (-1) = -9 ≠ -7</code>。同时 <code>四舍五入</code> 对负数会向正方向偏，与直觉相悖。</p>
+  <div class="fixbox"><b>修复建议：</b>先定语义（推荐 Python 式：<code>//</code> 与 <code>%</code> 都向下取整，满足不变量），然后<b>成对修改</b> <code>OP_DSLASH</code> 与 <code>OP_PERCENT</code>；<code>四舍五入</code> 改用 <code>std::round</code>（远离零舍入，对称）。因为语言规范已「冻结」，这一条需要你拍板，并补进 <code>docs/02-语言规范</code> 的「负数」小节。</div>
+</div>
+
+<div class="issue h1">
+  <div class="top"><span class="sev s1">P1-2</span><span class="title">示例把 <code>//</code> 称作「整除」易与 <code>/</code> 混淆，隐式拼接会露出小数尾巴</span><span class="loc">examples/01-你好世界.gl:6</span></div>
+  <p>除零检查本身是<b>正确</b>的（整数、浮点、<code>-0.0</code> 三种情况都能拦下，实测无误）。真正的问题是<strong>术语与实现打架</strong>：</p>
+<pre>输出 7 / 2, " ", 6 / 3    <span class="c">→ 当前输出</span>
+<span class="bad">3.5 2.0</span>                        <span class="c">// 整数相除也返回小数</span></pre>
+  <p>运算符表本身<b>是准确的</b>（<code>docs/01-关键字总表:116</code> 明确写了 <code>/</code>「除（结果为小数）」、<code>//</code>「整除（向下取整）」）。问题在<strong>示例与提示语没跟上规范</strong>：<code>examples/01-你好世界.gl:6</code> 把 <code>//</code> 叫作「整除与取余」，而 <code>7 / 2</code> 会在同一份示例里打印 <code>3.5</code>——同一节里两种「除法」，初学者难以区分。</p>
+<pre>输出 7 / 2, " ", 6 / 3    → 3.5 2.0
+输出 "答案是", 6 / 3       <span class="bad">→ 答案是2.0</span>   <span class="c">// 拼进字符串时小数尾巴显露</span></pre>
+  <p>这个隐式拼接陷阱在 P2 里也提到过（<code>1 + "2"</code> 得 <code>"12"</code>），两者叠加后，初学者写 <code>"总共" + 数量 * 2</code> 时会拿到意想不到的结果。</p>
+  <div class="fixbox"><b>修复建议：</b>示例注释改为「除、整除取整与取余」，与规范表一致；考虑在规范里补一句「<code>/</code> 永不返回整数，拼文本前请用 <code>//</code> 或 <code>转整数</code>」。</div>
+</div>
+
+<div class="issue h1">
+  <div class="top"><span class="sev s1">P1-3</span><span class="title">字典字面量允许重复键，静默保留全部条目，破坏「字典」不变量</span><span class="loc">interpreter.cpp:177-181</span></div>
+  <p><code>设 d 为 {"a": 1, "a": 2}</code> 会生成含两个元素的字典。<code>长度(d)</code> 得 2，遍历两次，而 <code>d["a"]</code> 永远只取第一条。这违反字典「键唯一」的基本约定，后续做序列化/相等比较时会出错。</p>
+<pre>设 d 为 {"a":1,"a":2}
+输出 d          <span class="bad">→ {"a": 1, "a": 2}</span>
+输出 长度(d)    <span class="bad">→ 2</span>
+输出 d["a"]     → 1   <span class="c">（第二条不可达）</span></pre>
+  <p>对比：下标赋值路径（<code>interpreter.cpp:332</code>）是<strong>正确</strong>的，会先查找再覆盖。所以问题只出在字面量构造这一处，属于实现遗漏而不是设计选择。</p>
+  <div class="fixbox"><b>修复建议：</b>在 <code>EK::DICT</code> 求值处复用赋值路径的「查找-覆盖」逻辑；或更简单，在解析期直接报 <code>E2006</code>「字典里有两个相同的键」。顺带注意字典相等也按<b>顺序</b>比较（<code>{"a":1,"b":2} == {"b":2,"a":1}</code> 为假），这与字典无序的直觉冲突，建议按线性查找比较。</div>
+</div>
+
+<div class="issue h1">
+  <div class="top"><span class="sev s1">P1-4</span><span class="title">递归深度检查的计数在异常路径上不会回退，一次溢出会永久「污染」解释器状态</span><span class="loc">interpreter.cpp:452-462</span></div>
+<pre>if (++call_depth_ &gt; 2000)
+    runtime(...);          <span class="bad">// 这里抛出后 call_depth_ 已经 +1，永远不 -1</span>
+…
+try { exec_block(…); }
+catch (ReturnSignal&amp; r) { result = r.value; }
+--call_depth_;             <span class="bad">// 只有正常/return 路径才回退</span></pre>
+  <p>任何从函数体里逃逸的异常（<code>GLangError</code>、<code>StopSignal</code>、<code>BreakSignal</code> 误穿透）都会让 <code>call_depth_</code> 永久偏高。在同一 <code>Interpreter</code> 实例内如果还能继续调用（例如未来做 REPL），可用深度会被逐步蚕食，最后误报「递归太深」。</p>
+  <div class="fixbox"><b>修复建议：</b>用 RAII 守卫：<code>struct DepthGuard{int&amp;d; ~DepthGuard(){--d;}}</code>，构造即 +1，析构保证回退；或把 <code>++call_depth_</code> 移到 try 内部、检查放外面。</div>
+</div>
+
+<div class="issue h1">
+  <div class="top"><span class="sev s1">P1-5</span><span class="title">工作台「停止」最坏要卡住 UI 线程 4 秒，且阻塞式 Close 流程有死锁风险</span><span class="loc">win32_ide.cpp:593-608</span></div>
+<pre>case WM_CLOSE: {
+    Job* job = g_job.load();
+    if (job) {
+        job-&gt;stop.store(true);
+        for (int i = 0; i &lt; 400 &amp;&amp; g_job.load(); ++i) {   <span class="bad">// 400 × 10ms = 4s 同步等待</span>
+            …PeekMessage/Dispatch…                      <span class="c">// 期间重入，可能再次进入 WM_CLOSE</span>
+            Sleep(10);
+        }
+    }
+    DestroyWindow(hwnd);
+</pre>
+  <p>两点问题：其一，4 秒的同步 Sleep 循环期窗口「假死」；其二，循环里 Pump 消息会重入窗口过程，用户再点一次关闭就递归进入 <code>WM_CLOSE</code>。<code>stop_run()</code> 那条路径（仅置标志）是对的，但关闭路径另写了一套。</p>
+  <div class="fixbox"><b>修复建议：</b>关闭时置 <code>g.closing = true</code> 并 <code>stop_run()</code>，立即 <code>ShowWindow(SW_HIDE)</code> 让窗口「看起来关了」，在 <code>WM_APP_DONE</code> 里检测到 <code>closing</code> 再 <code>DestroyWindow</code>。绝不在窗口过程中做长等待。</div>
+</div>
+
+<div class="issue h1">
+  <div class="top"><span class="sev s1">P1-6</span><span class="title">工作台未保存就关闭/切换示例会静默丢代码；<code>.gl</code> 关联抢占 OpenGL 着色器</span><span class="loc">win32_ide.cpp:519-529, 593</span></div>
+  <p><code>g.dirty</code> 有正确维护（<code>EN_CHANGE</code> 时置位、保存/载入时清零），但<strong>没有任何地方消费它</strong>：关闭窗口不提示，切换下拉示例直接 <code>set_text</code> 覆盖（并顺手把 <code>filePath.clear()</code>），用户写的代码连痕迹都不留。对教学工具来说这是最伤用户感情的一类 bug。</p>
+  <p>另外 <code>tools/setup.nsi</code> 把 <code>.gl</code> 强关联到本程序，README/安装说明里自己也写了「OpenGL 着色器也用 .gl 扩展名」。装机后任何带 GLSL 的工程双击就会打开工作台，属于对系统环境的侵略性副作用。</p>
+  <div class="fixbox"><b>修复建议：</b>(1) 在 <code>WM_CLOSE</code> 与「载入示例」「打开文件」前统一走 <code>confirm_discard()</code>（是/否/取消 三态）；(2) 建议改用 <code>.glang</code> 作为主扩展名，<code>.gl</code> 只作为「可选、默认不勾选」的兼容项。</div>
+</div>
+
+<div class="issue h1">
+  <div class="top"><span class="sev s1">P1-7</span><span class="title">跨线程传裸指针 <code>new std::string</code>，失败路径与异常安全都不严</span><span class="loc">win32_ide.cpp:189-198, 215</span></div>
+  <ul>
+    <li><code>flush()</code> 里 <code>new std::string(buf)</code> 若抛 <code>bad_alloc</code>，会在工作线程里直接终止进程，且 <code>Job</code> 泄漏；</li>
+    <li><code>WM_APP_DONE</code> 之前若有未处理的 <code>WM_APP_OUTPUT</code> 被 <code>PM_REMOVE</code> 之外的路径丢弃，<code>payload</code> 泄漏；</li>
+    <li><code>WM_APP_DONE</code> 里 <code>g_job.store(nullptr)</code> 后立刻 <code>delete job</code>，但工作线程可能仍在 <code>stream.push</code> 中访问 <code>job-&gt;hwnd</code>——虽然 <code>PostMessage</code> 是最后一步，顺序上安全，但依赖隐式约定，建议加注释或改为与 <code>job</code> 生命周期解耦的 <code>HWND</code> 快照。</li>
+  </ul>
+  <div class="fixbox"><b>修复建议：</b>用 <code>std::unique_ptr&lt;std::string&gt;</code> 装进 <code>LPARAM</code>（<code>release()</code> 后由接收端 <code>reset</code>），<code>PostMessage</code> 失败时智能指针自动释放。</div>
+</div>
+
+<h2><span class="num">04</span>P2 · 代码风格与规范</h2>
+
+<p>这一档不影响正确性，但会持续消耗后续维护成本。G-Lang 现在 3386 行，正是清理这些债的最佳时机——等到 1 万行时成本会翻几倍。</p>
+
+<table>
+  <thead><tr><th>编号</th><th>问题</th><th>位置</th><th>建议</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><span class="sev s2">P2-1</span></td>
+      <td><code>common.h</code> 在全局作用域 <code>#define WIN32_LEAN_AND_MEAN</code> 并 <code>#include &lt;windows.h&gt;</code>，而这个头被<strong>所有</strong>功能模块间接包含。一旦有人写下 <code>std::max</code>、或成员叫 <code>min</code>/<code>max</code>，就会炸</td>
+      <td>common.h:18-23</td>
+      <td>把平台相关的 UTF-8/GBK 编解码下沉到 <code>platform.cpp</code>，头文件里只留声明；或至少补 <code>NOMINMAX</code> 并确保 <code>WIN32_LEAN_AND_MEAN</code> 定义在包含前（现在是的，但要加注释锁死）</td>
+    </tr>
+    <tr>
+      <td><span class="sev s2">P2-2</span></td>
+      <td>全局 <code>using u32 = std::u32string;</code> 污染所有翻译单元；名字也叫得容易误会成「32 位无符号整数」</td>
+      <td>common.h:25</td>
+      <td>改名 <code>Text</code> 或 <code>UStr</code>，并收进 <code>namespace glang {}</code></td>
+    </tr>
+    <tr>
+      <td><span class="sev s2">P2-3</span></td>
+      <td>大量 C 风格转换（<code>(unsigned char)</code>、<code>(int)</code>、<code>(char32_t)</code>）。<code>-Wold-style-cast</code> 下约 40 处，是本次最大的风格债</td>
+      <td>common.h / lexer.cpp / interpreter.cpp 全文</td>
+      <td>批量替换为 <code>static_cast</code>；对 <code>unsigned char</code> 建议引入 <code>auto u = [](char c){ return static_cast&lt;unsigned char&gt;(c); }</code> 减少噪音</td>
+    </tr>
+    <tr>
+      <td><span class="sev s2">P2-4</span></td>
+      <td>头文件里塞了 <code>to_u32</code>/<code>normalize</code>/<code>gbk_to_utf8</code>/<code>format_error</code> 等 <b>300 行</b>实现，全部 <code>inline</code>。优点是方便，代价是编译时间与耦合</td>
+      <td>common.h 全文</td>
+      <td>只留 <code>Value</code>、<code>GLangError</code> 这类真正的数据结构在头里，工具函数拆到 <code>unicode.cpp</code></td>
+    </tr>
+    <tr>
+      <td><span class="sev s2">P2-5</span></td>
+      <td>AST 的 <code>Stmt</code> 用「一个结构体塞下所有语句的字段」的联合体式设计（<code>target</code>/<code>branches</code>/<code>var</code>/<code>cond</code>/<code>params</code> 十几字段混在一起），注释虽标了归属，但读写时不看注释极易串用</td>
+      <td>ast.h:37-54</td>
+      <td>不一定要改（对小型解释器是合理权衡），但建议在 <code>exec()</code> 的每个 <code>case</code> 顶部加一行「只应读以下字段」的断言式注释；或至少给字段分组加空行</td>
+    </tr>
+    <tr>
+      <td><span class="sev s2">P2-6</span></td>
+      <td><code>Interpreter::eval</code> 里 <code>case EK::BINARY: break;</code> 后跳出 switch 继续执行——依赖「落到 switch 之后的二元运算代码」，可读性弱，且 <code>eval</code> 函数 160 多行、职责过多</td>
+      <td>interpreter.cpp:139-301</td>
+      <td>拆成 <code>eval_index()</code>、<code>eval_binary()</code>、<code>eval_compare()</code> 三个小函数，case 里直接 <code>return</code>，消除裸 <code>break</code> 下落</td>
+    </tr>
+    <tr>
+      <td><span class="sev s2">P2-7</span></td>
+      <td>魔术数字散落：深度 2000、名字 64 字符、输出 4MB、批量 8192 字节、节流 40ms、延时上限 60000 全部硬编码</td>
+      <td>interpreter.cpp / lexer.cpp / win32_ide.cpp / builtins.cpp</td>
+      <td>集中到 <code>limits.h</code> 命名常量，顺便写进文档的「限制」一节</td>
+    </tr>
+    <tr>
+      <td><span class="sev s2">P2-8</span></td>
+      <td>没有 <code>.clang-format</code> / <code>.clang-tidy</code> / CI 配置；风格目前靠人肉维持（现状挺统一，但无法防止漂移）</td>
+      <td>仓库根</td>
+      <td>加 <code>.clang-format</code>（<code>BasedOnStyle: Google</code> + 4 空格缩进）并提交一次「纯格式化」commit，让后续 diff 干净</td>
+    </tr>
+    <tr>
+      <td><span class="sev s2">P2-9</span></td>
+      <td><code>.gitignore</code> 里没有换行规范。实测：全部源码与文档均为 LF，唯 <code>tools/installer-art/使用说明.txt</code> 是 CRLF（这本身合理，它要随安装包装进 Windows）。但<strong>缺 <code>.gitattributes</code> 意味着这个约定没有任何强制力</strong>——Windows 开发者一提交就可能整文件 diff；另外 <code>setup.nsi</code> 带 UTF-8 BOM，其他源文件都不带，BOM 会让 NSIS 与部分编辑器行为不一致</td>
+      <td>仓库根 / tools/setup.nsi</td>
+      <td>加 <code>.gitattributes</code>：<code>* text=auto eol=lf</code>、<code>*.txt eol=crlf</code>、<code>*.bmp *.ico binary</code>；统一 BOM 策略（建议全部不带）</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>P3 · 细节问题</h3>
+<table>
+  <thead><tr><th>编号</th><th>问题</th><th>位置</th></tr></thead>
+  <tbody>
+    <tr><td><span class="sev s3">P3-1</span></td><td>注释版本号与实际不同步：<code>interpreter.h</code> 写「v0.1 简化」、<code>parser.cpp</code> 的 E2006 提示写「v0.1 为未来功能预留」、<code>builtins.cpp</code> 提示写「用 --帮助 查看 v0.1 支持的函数列表」，但项目已是 v0.2</td><td>interpreter.cpp:456、parser.cpp:23、builtins.cpp:225</td></tr>
+    <tr><td><span class="sev s3">P3-2</span></td><td><code>-Wswitch-enum</code> 下 441 条警告，全部因为对 <code>TT</code>/<code>EK</code>/<code>SK</code> 的 switch 没有列全枚举（虽然都有 <code>default</code>）。这是<b>风格选择不是 bug</b>，但说明编译器无法在新增枚举值时提醒你漏了处理</td><td>全项目</td></tr>
+    <tr><td><span class="sev s3">P3-3</span></td><td><code>interpreter.cpp:17/25/34</code> 三处 <code>-Wshadow</code>：<code>Value::show()</code> 里局部变量 <code>s</code>、<code>i</code> 遮蔽了成员 <code>Value::s</code>/<code>Value::i</code>。目前语义是对的，但极容易被后续修改改错</td><td>interpreter.cpp:17,25,34</td></tr>
+    <tr><td><span class="sev s3">P3-4</span></td><td><code>tests/run_tests.py</code> 里 <code>run()</code> 的 if/else 两个分支代码完全相同（都走 <code>mkstemp</code>），是重构残留</td><td>run_tests.py:13-21</td></tr>
+    <tr><td><span class="sev s3">P3-5</span></td><td><code>README.md</code> 说「86 项全部通过」——数字本身对，但缺了「怎么跑、跑多久」的说明；<code>BIN</code> 硬编码 <code>build/glang</code>，Debug 构建或 Windows 下 <code>glang.exe</code> 需要手动改路径</td><td>run_tests.py:7</td></tr>
+  </tbody>
+</table>
+
+<h2><span class="num">05</span>值得肯定的设计</h2>
+
+<p>审查不能只挑毛病。这个项目有几处设计我是真觉得好的，建议后续重构时<strong>不要动</strong>。</p>
+
+<ul class="ok-list">
+  <li><b>错误体系是核心竞争力。</b><code>GLangError</code> 带 code/msg/hint/line/col/len，<code>format_error</code> 输出「行号 + 源码 + 插入符 + 修法」，且 <code>CJK</code> 宽度按 2 列计算——中文对齐这件事很多成熟项目都没做对。<code>display_width</code> 还单独处理了全角标点和破折号，很细。</li>
+  <li><b>内核与宿主彻底解耦。</b><code>RuntimeIO</code> 三个 <code>std::function</code>（write / read_line / should_stop）让同一个解释器既能跑 CLI 又能跑 GUI，还能做「50ms 后中断」的自动化测试。这个抽象层次刚好，不过度设计。</li>
+  <li><b>中断检查点的位置选得准。</b><code>check_stop()</code> 只在 <code>exec()</code> 和三种循环的每轮迭代调用，注释「只在宿主装了钩子时才有开销」是准确的——<code>io_.should_stop</code> 为空时就是一个额外的空函数判断，不会拖慢纯计算。</li>
+  <li><b>模糊测试零崩溃。</b>700 组由关键字、全角符、零宽字符、孤立引号组成的随机输入，全部被优雅拦截。说明词法器的错误分支覆盖是完整的，没有「漏网字符」。</li>
+  <li><b>全角符号自动纠正 + 字符串内豁免。</b><code>normalize()</code> 用一个 <code>in_string</code>/<code>escaped</code> 状态机，正确区分了「代码区的全角括号要改」和「字符串里的中文标点必须原样保留」，还处理了中文右引号 <code>”</code> 需要还原才能闭合字符串的边界。这是真正懂用户输入法痛点的实现。</li>
+  <li><b>溢出保护不缺席。</b><code>checked_add</code> 用 <code>__builtin_add_overflow</code>、乘法先除后乘防溢出、幂运算限制指数范围——说明作者是认真想过边界条件的（P0-1 恰恰是这套保护体系里唯一漏掉的一环）。</li>
+  <li><b>示例即测试。</b><code>tools/gen_samples.py</code> 从 <code>examples/*.gl</code> 生成 <code>samples.h</code>，工作台里能直接跑的和回归测试测的是同一份源码，避免了「示例能跑测试挂了」的分裂。</li>
+</ul>
+
+<h2><span class="num">06</span>修复优先级建议</h2>
+
+<p>按「投入产出比」排序。前四项工作量都不大，但能消除全部崩溃与死循环。</p>
+
+<table>
+  <thead><tr><th class="num-cell">顺序</th><th>动作</th><th>预计工作量</th><th>解决</th></tr></thead>
+  <tbody>
+    <tr><td class="num-cell">1</td><td>循环自增加溢出保护；把 <code>check_stop()</code> 一并放进循环条件</td><td>10 行</td><td>P0-1</td></tr>
+    <tr><td class="num-cell">2</td><td>数字解析改用 <code>std::from_chars</code>，失败退化为文本；词法器的 <code>stoll</code> 同步处理</td><td>30 行</td><td>P0-2</td></tr>
+    <tr><td class="num-cell">3</td><td><code>Parser</code> 加深度计数 + 上限报错</td><td>15 行</td><td>P0-3</td></tr>
+    <tr><td class="num-cell">4</td><td>工作台输出用 job id 去重、截断时明确提示、关闭流程改异步</td><td>40 行</td><td>P0-4 / P1-5 / P1-7</td></tr>
+    <tr><td class="num-cell">5</td><td><b>定负数语义</b>并成对修正 <code>//</code> 与 <code>%</code>、<code>四舍五入</code></td><td>需先决策</td><td>P1-1 / P1-2</td></tr>
+    <tr><td class="num-cell">6</td><td>字典重复键、<code>call_depth_</code> 的 RAII 守卫、未保存确认</td><td>40 行</td><td>P1-3 / P1-4 / P1-6</td></tr>
+    <tr><td class="num-cell">7</td><td>引入 <code>.clang-format</code> + <code>.gitattributes</code> + 一次纯格式化提交，再逐步清 C 风格转换</td><td>半天</td><td>P2 全部</td></tr>
+  </tbody>
+</table>
+
+<blockquote>
+  <p><b>建议补的回归用例</b>（当前 86 项都没覆盖到这几个断点）：</p>
+  <p>① <code>重复 i 从 …805 到 …807</code> 应正常结束；② 输入 20 位数字应得文本或明确报错；③ <code>{"a":1,"a":2}</code> 的行为；④ <code>-7 % 2</code>/<code>四舍五入(-2.5)</code> 的期望值；⑤ 1000 层嵌套括号应报「嵌套太深」而非崩溃。</p>
+</blockquote>
+
+<footer>
+  <p>审查方法：全量通读 3386 行源码 + GCC 13.3 三档警告编译 + ASan/UBSan + 700 组模糊测试 + 40 项定向语义实测。<br>
+  文中所有标有「实测」的结论均可复现，复现命令已在各条目内给出源码片段。<br>
+  审查对象：G-Lang v0.2 完整源码包（与 Windows 发布包源文件逐字节一致）。</p>
+</footer>
+
+</div>
+</body>
+</html>
